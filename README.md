@@ -78,3 +78,9 @@ Supported DSN options include _busy_timeout, _foreign_keys, _journal_mode
 and _txlock. Use file: URIs for native SQLite URI options. Prepared queries
 accept one statement. Exec accepts batches. Custom functions, hooks and
 the complete mattn API are outside the CLI subset.
+
+## License
+
+puresqlite is licensed under the [MIT License](LICENSE).
+See [third-party notices](THIRD_PARTY_NOTICES.md) for the embedded SQLite
+libraries, adapted code and Go dependencies.
