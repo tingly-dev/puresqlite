@@ -1,4 +1,4 @@
-package sqlite3
+package puresqlite
 
 import (
 	"context"
@@ -11,7 +11,10 @@ import (
 	"strings"
 )
 
-func init() { sql.Register("sqlite3", &SQLiteDriver{}) }
+// DriverName is distinct from the sqlite3 driver registered by mattn.
+const DriverName = "puresqlite"
+
+func init() { sql.Register(DriverName, &SQLiteDriver{}) }
 
 type SQLiteDriver struct{}
 type conn struct {

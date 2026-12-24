@@ -116,6 +116,15 @@ jobs:
           path: tingly-box
           submodules: true
           persist-credentials: false
+      - name: Check CLI driver support
+        id: cli
+        run: |
+          if grep -q "github.com/tingly-dev/puresqlite " tingly-box/go.mod; then
+            echo "supported=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::CLI revision predates autodriver. Select a compatible cli_ref to test the CLI."
+          fi
       - name: Build CLI and persist a provider across processes
+        if: steps.cli.outputs.supported == 'true'
         working-directory: puresqlite
         run: ci/verify.sh cli

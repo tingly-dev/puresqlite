@@ -1,4 +1,4 @@
-package sqlite3_test
+package puresqlite_test
 
 import (
 	"context"
@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	_ "github.com/mattn/go-sqlite3"
+	"github.com/tingly-dev/puresqlite"
 )
 
 func openDB(t *testing.T) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite3", filepath.Join(t.TempDir(), "probe.db")+"?_busy_timeout=100&_journal_mode=WAL&_foreign_keys=1&_txlock=immediate")
+	db, err := sql.Open(puresqlite.DriverName, filepath.Join(t.TempDir(), "probe.db")+"?_busy_timeout=100&_journal_mode=WAL&_foreign_keys=1&_txlock=immediate")
 	if err != nil {
 		t.Fatal(err)
 	}

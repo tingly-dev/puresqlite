@@ -20,11 +20,20 @@ case "$1" in
     cli)
         fork=$PWD
         cd ../tingly-box
+        # Exercise this checkout's rebuilt libraries, not the CLI's released pin.
+        grep -q 'github.com/tingly-dev/puresqlite ' go.mod || {
+            echo "This CLI revision predates puresqlite/autodriver. Select a compatible cli_ref." >&2
+            exit 1
+        }
+        backup=$(mktemp)
+        cp go.mod "$backup"
+        trap 'cp "$backup" go.mod; rm -f "$backup"' EXIT
+        go mod edit -replace=github.com/tingly-dev/puresqlite=../puresqlite
         exe=cli-test$(go env GOEXE)
-        sh "$fork/go-work.sh" build -o "$exe" ./cli/tingly-box
+        go build -o "$exe" ./cli/tingly-box
         sh "$fork/ci/smoke.sh" "./$exe"
         if [ "$os" = linux ]; then
-            SQLITE_LIBC=musl sh "$fork/go-work.sh" build -ldflags="-s -w" -o cli-alpine ./cli/tingly-box
+            go build -tags=musl -ldflags="-s -w -I=$loader" -o cli-alpine ./cli/tingly-box
             docker run --rm -v "$PWD/cli-alpine:/cli:ro" -v "$fork/ci/smoke.sh:/smoke:ro" alpine:3.22 sh /smoke /cli
         fi ;;
     *) exit 1 ;;

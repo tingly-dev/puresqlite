@@ -1,6 +1,6 @@
 //go:build musl
 
-package sqlite3
+package puresqlite
 
 import _ "embed"
 

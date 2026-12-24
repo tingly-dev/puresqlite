@@ -1,6 +1,6 @@
 // Timestamp layouts and scan types adapted from go-sqlite3 v1.14.47.
 // Copyright (C) 2019 Yasuhiro Matsumoto. See LICENSE.
-package sqlite3
+package puresqlite
 
 import (
 	"context"

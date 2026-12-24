@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-package sqlite3
+package puresqlite
 
 import (
 	"runtime"

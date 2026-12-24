@@ -1,9 +1,20 @@
 # puresqlite
 
 A purego implementation of the subset of mattn/go-sqlite3 used by Tingly Box.
-The module path stays `github.com/mattn/go-sqlite3` so GORM and database/sql
-can keep using `sqlite3`. The CLI selects this fork in a temporary Go workspace.
-Ordinary cgo builds keep the upstream driver.
+Import `github.com/tingly-dev/puresqlite` to register the `puresqlite` driver.
+For automatic selection, use the `autodriver` subpackage. Its `Name` constant
+selects mattn's `sqlite3` with cgo and `puresqlite` without cgo. This avoids
+colliding with the sqlite3 stub imported by GORM.
+
+```go
+import "github.com/tingly-dev/puresqlite/autodriver"
+
+// database/sql
+db, err := sql.Open(autodriver.Name, dsn)
+
+// GORM
+dialector := sqlite.New(sqlite.Config{DriverName: autodriver.Name, DSN: dsn})
+```
 
 ## Platforms
 
@@ -24,18 +35,15 @@ app's team identity. The CLI smoke test uses an unsigned development build.
 
 ## Tingly Box
 
-Clone this repository beside tingly-box. From the tingly-box root, run:
+From a Tingly Box checkout that imports autodriver, run:
 
 ```sh
-../puresqlite/go-work.sh build -o tingly-box ./cli/tingly-box
-GOOS=windows GOARCH=arm64 ../puresqlite/go-work.sh build -o tingly-box.exe ./cli/tingly-box
-GOOS=linux GOARCH=amd64 SQLITE_LIBC=musl ../puresqlite/go-work.sh build -o tingly-box-alpine ./cli/tingly-box
+CGO_ENABLED=0 go build -o tingly-box ./cli/tingly-box
+CGO_ENABLED=1 go build -o tingly-box-cgo ./cli/tingly-box
+GOOS=linux GOARCH=amd64 SQLITE_LIBC=musl ./build/cli-go.sh build -o tingly-box-alpine ./cli/tingly-box
 ```
 
-Use Git Bash on Windows. The wrapper sets CGO_ENABLED=0. For Linux it also
-selects a matching ELF interpreter. Defaults to glibc except on Alpine.
-Set SQLITE_LIBC=glibc or SQLITE_LIBC=musl to override. A Linux glibc executable
-cannot be assumed to run on Alpine. Selecting only a different .so is insufficient.
+For Alpine, the CLI wrapper selects both the musl build tag and ELF interpreter.
 
 ## Build and test
 

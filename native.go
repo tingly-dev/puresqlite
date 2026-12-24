@@ -1,5 +1,5 @@
-// Package sqlite3 provides a database/sql-compatible subset of go-sqlite3.
-package sqlite3
+// Package puresqlite provides a database/sql-compatible subset of go-sqlite3.
+package puresqlite
 
 import (
 	"crypto/sha256"
