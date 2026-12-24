@@ -4,6 +4,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      upload_libraries:
+        type: boolean
+        description: Upload downloadable archives (requires Actions artifact storage)
+        default: false
       cli_ref:
         description: Branch, tag or commit of tingly-dev/tingly-box
         required: false
@@ -18,16 +22,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [linux, alpine, darwin, windows]
+        platform: [linux, darwin, windows]
         arch: [amd64, arm64]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version: '1.26.x'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Install pinned Zig toolchain
@@ -39,16 +43,23 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
           ARCH: ${{ matrix.arch }}
         run: |
-          case "$PLATFORM" in
-            alpine) native/build.sh linux "$ARCH" musl; file="sqlite_linux_${ARCH}_musl.so" ;;
-            linux) native/build.sh linux "$ARCH"; file="sqlite_linux_$ARCH.so" ;;
-            darwin) native/build.sh darwin "$ARCH"; file="sqlite_darwin_$ARCH.dylib" ;;
-            windows) native/build.sh windows "$ARCH"; file="sqlite_windows_$ARCH.dll" ;;
-          esac
-          test -s "native/$file"
           mkdir out
-          cp "native/$file" out/
-      - uses: actions/upload-artifact@v4
+          native/build.sh "$PLATFORM" "$ARCH"
+          case "$PLATFORM" in
+            linux)
+              native/build.sh linux "$ARCH" musl
+              cp "native/sqlite_linux_$ARCH.so" "native/sqlite_linux_${ARCH}_musl.so" out/ ;;
+            darwin) cp "native/sqlite_darwin_$ARCH.dylib" out/ ;;
+            windows) cp "native/sqlite_windows_$ARCH.dll" out/ ;;
+          esac
+          (cd out && sha256sum sqlite_* > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/cache/save@v5
+        with:
+          path: out
+          key: native-${{ github.run_id }}-${{ matrix.platform }}-${{ matrix.arch }}
+          enableCrossOsArchive: true
+      - uses: actions/upload-artifact@v6
+        if: inputs.upload_libraries
         with:
           name: sqlite-${{ matrix.platform }}-${{ matrix.arch }}
           path: out/
@@ -60,39 +71,41 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-24.04, arch: amd64 }
-          - { runner: ubuntu-24.04-arm, arch: arm64 }
-          - { runner: macos-15-intel, arch: amd64 }
-          - { runner: macos-15, arch: arm64 }
-          - { runner: windows-2025, arch: amd64 }
-          - { runner: windows-11-arm, arch: arm64 }
+          - { platform: linux, runner: ubuntu-24.04, arch: amd64 }
+          - { platform: linux, runner: ubuntu-24.04-arm, arch: arm64 }
+          - { platform: darwin, runner: macos-15-intel, arch: amd64 }
+          - { platform: darwin, runner: macos-15, arch: arm64 }
+          - { platform: windows, runner: windows-2025, arch: amd64 }
+          - { platform: windows, runner: windows-11-arm, arch: arm64 }
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           path: puresqlite
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version: '1.26.x'
           architecture: ${{ matrix.arch == 'amd64' && 'x64' || 'arm64' }}
           cache-dependency-path: puresqlite/go.sum
-      - uses: actions/download-artifact@v4
+      - uses: actions/cache/restore@v5
         with:
-          pattern: sqlite-*
-          merge-multiple: true
-          path: rebuilt
+          path: out
+          key: native-${{ github.run_id }}-${{ matrix.platform }}-${{ matrix.arch }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
       - name: Verify rebuilt driver on host and Alpine
         run: |
           test "$(go env GOHOSTARCH)" = "${{ matrix.arch }}"
-          test "$(find rebuilt -type f | wc -l)" -eq 8
-          cp rebuilt/* puresqlite/native/
+          test "$(go env GOHOSTOS)" = "${{ matrix.platform }}"
+          (cd out && if command -v sha256sum >/dev/null; then sha256sum -c SHA256SUMS; else shasum -a 256 -c SHA256SUMS; fi)
+          cp out/sqlite_* puresqlite/native/
           cd puresqlite
           ci/verify.sh driver
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: tingly-dev/tingly-box
           ref: ${{ inputs.cli_ref || 'main' }}

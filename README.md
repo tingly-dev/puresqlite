@@ -40,9 +40,9 @@ cannot be assumed to run on Alpine. Selecting only a different .so is insufficie
 ## Build and test
 
 GitHub Actions builds all eight libraries from the pinned SQLite amalgamation
-on pushes, pull requests and manual runs. The workflow uploads one artifact
-per target and uses these freshly built files for driver and Tingly Box CLI
-tests. The Linux jobs also run inside plain Alpine containers. The CLI checkout
+on pushes, pull requests and manual runs. A per-run Actions cache transfers the checksummed files to native runners
+for driver and Tingly Box CLI tests. Manual runs can optionally upload
+downloadable archives with upload_libraries. The Linux jobs also run inside plain Alpine containers. The CLI checkout
 defaults to tingly-dev/tingly-box main. Manual runs accept a different cli_ref.
 The workflow has read-only repository permissions and does not commit artifacts.
 
