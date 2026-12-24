@@ -23,7 +23,7 @@ func openDB(t *testing.T) *sql.DB {
 
 func TestBindings(t *testing.T) {
 	db := openDB(t)
-	now := time.Now()
+	now := time.Now().UTC()
 	res, err := db.Exec("create table sample(s text,b blob,n integer,r real,ok boolean,dt datetime,z blob); insert into sample values(?,?,?,?,?,?,?)", "a\x00b", []byte{}, int64(1)<<50, 2.25, true, now, []byte(nil))
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func TestBindings(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if s != "a\x00b" || b == nil || len(b) != 0 || n != 1<<50 || r != 2.25 || !ok || !dt.Equal(now) || z != nil {
+		if s != "a\x00b" || b == nil || len(b) != 0 || n != 1<<50 || r != 2.25 || !ok || dt != now || z != nil {
 			t.Fatalf("%q %#v %d %f %v %v %#v", s, b, n, r, ok, dt, z)
 		}
 	}

@@ -145,7 +145,7 @@ func (r *rows) Next(dest []driver.Value) error {
 			if typ == SQLITE_TIME {
 				var t time.Time
 				for _, layout := range SQLiteTimestampFormats {
-					if t, err = time.Parse(layout, strings.TrimSuffix(v, "Z")); err == nil {
+					if t, err = time.ParseInLocation(layout, strings.TrimSuffix(v, "Z"), time.UTC); err == nil {
 						break
 					}
 				}
