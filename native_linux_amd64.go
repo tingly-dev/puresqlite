@@ -1,3 +1,5 @@
+//go:build !musl
+
 package sqlite3
 
 import _ "embed"

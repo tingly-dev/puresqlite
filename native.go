@@ -55,7 +55,7 @@ func extract() (string, error) {
 		return "", err
 	}
 	hash := sha256.Sum256(library)
-	path := filepath.Join(dir, fmt.Sprintf("%x.so", hash))
+	path := filepath.Join(dir, fmt.Sprintf("%x"+libraryExt, hash))
 	if data, e := os.ReadFile(path); e == nil && sha256.Sum256(data) == hash {
 		return path, nil
 	}
@@ -72,33 +72,42 @@ func extract() (string, error) {
 	if closeErr != nil {
 		return "", closeErr
 	}
-	return path, os.Rename(f.Name(), path)
+	if err := os.Rename(f.Name(), path); err != nil {
+		// Windows may already have mapped a concurrent writer's DLL.
+		if data, e := os.ReadFile(path); e != nil || sha256.Sum256(data) != hash {
+			return "", err
+		}
+	}
+	return path, nil
 }
 
 // SQLite remains loaded for the process lifetime.
 var load = sync.OnceValue(func() error {
 	path, err := extract()
 	if err != nil {
-		// A read-only home is common in CLI containers. Linux keeps an
+		// Windows cannot unlink a loaded DLL. Unix keeps an
 		// unlinked shared object mapped until the process exits.
+		if libraryExt == ".dll" {
+			return err
+		}
 		dir, tempErr := os.MkdirTemp("", "puresqlite-*")
 		if tempErr != nil {
 			return fmt.Errorf("cache: %v, temporary directory: %w", err, tempErr)
 		}
 		defer os.RemoveAll(dir)
-		path = filepath.Join(dir, "sqlite.so")
+		path = filepath.Join(dir, "sqlite"+libraryExt)
 		if e := os.WriteFile(path, library, 0600); e != nil {
 			return e
 		}
 	}
-	lib, err := purego.Dlopen(path, purego.RTLD_NOW|purego.RTLD_LOCAL)
+	lib, err := openLibrary(path)
 	if err != nil {
 		return err
 	}
 	v := reflect.ValueOf(&api).Elem()
 	for i := 0; i < v.NumField(); i++ {
 		symbol := v.Type().Field(i).Tag.Get("symbol")
-		ptr, err := purego.Dlsym(lib, symbol)
+		ptr, err := lookupSymbol(lib, symbol)
 		if err != nil {
 			return err
 		}

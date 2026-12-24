@@ -7,7 +7,10 @@ import (
 )
 
 func TestCacheRepair(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	dir := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", dir)
+	t.Setenv("LocalAppData", dir)
+	t.Setenv("HOME", dir)
 	path, err := extract()
 	if err != nil {
 		t.Fatal(err)

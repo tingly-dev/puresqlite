@@ -1,45 +1,72 @@
 # puresqlite
 
-An opt-in database/sql replacement for the subset of mattn/go-sqlite3 used by
-Tingly Box. It deliberately keeps the upstream module path and driver name
-`sqlite3` so a Go workspace can switch both GORM and raw SQL imports together.
-It implements its own purego bindings and reuses upstream timestamp layouts,
-scan types and the SQLite amalgamation. It does not implement all mattn APIs.
+A purego implementation of the subset of mattn/go-sqlite3 used by Tingly Box.
+The module path stays `github.com/mattn/go-sqlite3` so GORM and database/sql
+can keep using `sqlite3`. The CLI selects this fork in a temporary Go workspace.
+Ordinary cgo builds keep the upstream driver.
 
-## Build and test
+## Platforms
 
-The first binary target is **Linux amd64 with glibc 2.34 or later**. No C compiler or system
-SQLite installation is required to consume the checked-in shared object.
-The executable needs an executable cache or temporary directory at runtime.
-Set XDG_CACHE_HOME to an absolute, trusted private directory if needed.
-On first use, the driver extracts the embedded library under
-`$XDG_CACHE_HOME/puresqlite` (default `~/.cache/puresqlite`), keyed by SHA-256.
-It checks the cached content before loading. With a read-only home it loads from a private temporary directory and unlinks the file immediately. The library stays loaded until exit.
+| OS | CPUs | Native library | Runtime |
+| --- | --- | --- | --- |
+| Linux | amd64, arm64 | .so | glibc, target baseline 2.17 |
+| Alpine Linux | amd64, arm64 | _musl.so | musl |
+| macOS | amd64, arm64 | .dylib | macOS system libraries |
+| Windows | amd64, arm64 | .dll | Windows system libraries |
 
-```sh
-CGO_ENABLED=0 go test ./...
-# Rebuild the shared object on the target host with a C compiler
-./native/build.sh
-```
-
-The build script verifies the Go module checksum for mattn/go-sqlite3
-v1.14.47 (SQLite 3.53.2) and disables extension loading. See LICENSE for
-upstream Go code. SQLite itself is in the public domain.
+The executable embeds one library. It still uses the platform dynamic loader.
+On first use the driver writes a SHA-256 named file under the user cache,
+checks existing content and loads it by absolute path. Unix can fall back
+to a private temporary directory if the cache cannot be written. The loader
+must be allowed to map executable files there. Windows requires a writable
+user cache. Hardened macOS apps may require signing the library with the
+app's team identity. The CLI smoke test uses an unsigned development build.
 
 ## Tingly Box
 
-Keep this checkout beside tingly-box. In tingly-box run:
+Clone this repository beside tingly-box. From the tingly-box root, run:
 
 ```sh
-./build/nocgo.sh build -o ./tingly-box ./cli/tingly-box
-./build/nocgo.sh test ./internal/db ./projects/internal/db ./ai/quota ./internal/server/module/codeximport ./cli/tingly-box
-./build/nocgo-smoke.sh
+../puresqlite/go-work.sh build -o tingly-box ./cli/tingly-box
+GOOS=windows GOARCH=arm64 ../puresqlite/go-work.sh build -o tingly-box.exe ./cli/tingly-box
+GOOS=linux GOARCH=amd64 SQLITE_LIBC=musl ../puresqlite/go-work.sh build -o tingly-box-alpine ./cli/tingly-box
 ```
 
-The smoke test needs a C toolchain to build the comparison CLI. The default
-Tingly Box workspace still resolves upstream mattn/go-sqlite3.
+Use Git Bash on Windows. The wrapper sets CGO_ENABLED=0. For Linux it also
+selects a matching ELF interpreter. Defaults to glibc except on Alpine.
+Set SQLITE_LIBC=glibc or SQLITE_LIBC=musl to override. A Linux glibc executable
+cannot be assumed to run on Alpine. Selecting only a different .so is insufficient.
+
+## Build and test
+
+GitHub Actions builds all eight libraries from the pinned SQLite amalgamation
+on pushes, pull requests and manual runs. The workflow uploads one artifact
+per target and uses these freshly built files for driver and Tingly Box CLI
+tests. The Linux jobs also run inside plain Alpine containers. The CLI checkout
+defaults to tingly-dev/tingly-box main. Manual runs accept a different cli_ref.
+The workflow has read-only repository permissions and does not commit artifacts.
+
+To refresh checked-in libraries, use Zig 0.14.1 and Go on Linux amd64:
+
+```sh
+for arch in amd64 arm64; do
+  native/build.sh linux "$arch"
+  native/build.sh linux "$arch" musl
+  native/build.sh darwin "$arch"
+  native/build.sh windows "$arch"
+done
+CGO_ENABLED=0 go test ./...
+ci/verify.sh driver
+ci/verify.sh cli
+```
+
+The verification scripts require Docker on Linux and a sibling tingly-box
+checkout with its SDK submodules for CLI tests. The build script checks the
+Go module checksum for mattn/go-sqlite3 v1.14.47 (SQLite 3.53.2), uses its
+default SQLite features and disables extension loading. SQLite is public domain.
+Timestamp layouts and scan type mapping are adapted from go-sqlite3 (see LICENSE).
 
 Supported DSN options include _busy_timeout, _foreign_keys, _journal_mode
-and _txlock. Use file: URIs for SQLite URI options. Prepared queries accept
-one statement. Exec accepts batches. Custom functions, hooks, extensions and
-the upstream driver's full public API are outside this initial CLI scope.
+and _txlock. Use file: URIs for native SQLite URI options. Prepared queries
+accept one statement. Exec accepts batches. Custom functions, hooks and
+the complete mattn API are outside the CLI subset.
