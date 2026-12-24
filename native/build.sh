@@ -42,3 +42,8 @@ zig cc -target "$target" -std=gnu99 -O2 -g0 -shared \
  -DSQLITE_TRACE_SIZE_LIMIT=15 -DSQLITE_OMIT_DEPRECATED \
  -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 -DSQLITE_ENABLE_UPDATE_DELETE_LIMIT \
  -DSQLITE_OMIT_LOAD_EXTENSION "$src/sqlite3-binding.c" "$@" -o "$name.$ext"
+# Zig links glibc compatibility objects containing local build paths even at -g0.
+if [ "$os/$abi" = linux/gnu ]; then
+    zig objcopy --strip-debug "$name.$ext" "$name.stripped"
+    mv "$name.stripped" "$name.$ext"
+fi

@@ -31,6 +31,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: '1.26.x'
+          cache: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -97,6 +98,9 @@ jobs:
           key: native-${{ github.run_id }}-${{ matrix.platform }}-${{ matrix.arch }}
           enableCrossOsArchive: true
           fail-on-cache-miss: true
+      - name: Test checked-in libraries on host and Alpine
+        working-directory: puresqlite
+        run: ci/verify.sh driver
       - name: Verify rebuilt driver on host and Alpine
         run: |
           test "$(go env GOHOSTARCH)" = "${{ matrix.arch }}"

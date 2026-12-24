@@ -12,8 +12,10 @@ case "$1" in
     driver)
         go test -count=1 ./...
         if [ "$os" = linux ]; then
-            go test -c -tags=musl -ldflags="-I=$loader" -o alpine.test .
-            docker run --rm -v "$PWD/alpine.test:/probe:ro" alpine:3.22 /probe -test.v
+            tmp=$(mktemp -d)
+            trap 'rm -rf "$tmp"' EXIT
+            go test -c -tags=musl -ldflags="-I=$loader" -o "$tmp/alpine.test" .
+            docker run --rm -v "$tmp/alpine.test:/probe:ro" alpine:3.22 /probe -test.v
         fi ;;
     cli)
         fork=$PWD
