@@ -7,13 +7,36 @@ selects mattn's `sqlite3` with cgo and `puresqlite` without cgo. This avoids
 colliding with the sqlite3 stub imported by GORM.
 
 ```go
-import "github.com/tingly-dev/puresqlite/autodriver"
+import (
+    "database/sql"
+
+    "github.com/tingly-dev/puresqlite/autodriver"
+)
 
 // database/sql
 db, err := sql.Open(autodriver.Name, dsn)
+```
 
-// GORM
-dialector := sqlite.New(sqlite.Config{DriverName: autodriver.Name, DSN: dsn})
+## GORM
+
+The optional [GORM adapter](gorm/sqlite) is a separate Go module. It uses
+the same driver selection as `autodriver` and keeps GORM out of the core
+module's dependencies.
+
+```sh
+go get github.com/tingly-dev/puresqlite/gorm/sqlite@v0.3.0
+```
+
+Replace the `gorm.io/driver/sqlite` import to keep using `sqlite.Open(dsn)`.
+The adapter only exposes `Open`.
+
+```go
+import (
+    "github.com/tingly-dev/puresqlite/gorm/sqlite"
+    "gorm.io/gorm"
+)
+
+db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
 ```
 
 ## Platforms

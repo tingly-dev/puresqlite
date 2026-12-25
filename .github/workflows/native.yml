@@ -101,6 +101,13 @@ jobs:
       - name: Test checked-in libraries on host and Alpine
         working-directory: puresqlite
         run: ci/verify.sh driver
+      - name: Test the standalone GORM module
+        working-directory: puresqlite/gorm/sqlite
+        run: |
+          CGO_ENABLED=0 go test -count=1 ./...
+          if [ "$RUNNER_OS" = Linux ]; then
+            CGO_ENABLED=1 go test -count=1 ./...
+          fi
       - name: Verify rebuilt driver on host and Alpine
         run: |
           test "$(go env GOHOSTARCH)" = "${{ matrix.arch }}"
